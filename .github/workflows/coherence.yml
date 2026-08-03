@@ -1,0 +1,70 @@
+name: coherence
+
+# Enforces on this skill what it preaches: valid frontmatter, a zero-Tier-0
+# command, and a fit-ranking engine that actually ranks fit above noise.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Frontmatter is loadable and zero-cost
+        run: |
+          head -1 SKILL.md | grep -qx -- '---' || { echo "::error::SKILL.md missing opening ---"; exit 1; }
+          grep -qx 'name: vibecode-project-manager' SKILL.md \
+            || { echo "::error::name: must match the directory name"; exit 1; }
+          grep -q '^description:' SKILL.md || { echo "::error::no description:"; exit 1; }
+          grep -qx 'disable-model-invocation: true' SKILL.md \
+            || { echo "::error::this is a user-invoked init command — it MUST set disable-model-invocation so its description never sits in Tier 0"; exit 1; }
+          echo ok
+
+      - name: Engine ranks fit above noise
+        # Synthetic fixtures only — a Next.js-shaped project, one fitting skill,
+        # one noise skill, and one universal. The fitting skill must outrank noise.
+        run: |
+          root=$(mktemp -d)
+          skills="$root/skills"; proj="$root/proj"
+          mkdir -p "$skills/react-helper" "$skills/keccak-hasher" "$skills/ponytail" "$proj"
+          printf '%s\n' '---' 'name: react-helper' 'description: Helps build React and Next.js components with Tailwind styling.' '---' > "$skills/react-helper/SKILL.md"
+          printf '%s\n' '---' 'name: keccak-hasher' 'description: Ethereum keccak256 hashing utilities for Node.js and TypeScript.' '---' > "$skills/keccak-hasher/SKILL.md"
+          printf '%s\n' '---' 'name: ponytail' 'description: Laziest solution that works. Scope discipline for any code task.' '---' > "$skills/ponytail/SKILL.md"
+          printf '%s\n' '{ "dependencies": { "react": "^18", "next": "^14", "tailwindcss": "^3" } }' > "$proj/package.json"
+
+          out=$(SKILLS_ROOT="$skills" PROJECT_DIR="$proj" CLAUDE_PROJECTS="$root/none" sh select-skills.sh 2>/dev/null)
+          echo "$out"
+
+          echo "$out" | grep -q 'react-helper' \
+            || { echo "::error::fitting skill (react-helper) not surfaced for a Next.js project"; exit 1; }
+          echo "$out" | grep -q 'ponytail' \
+            || { echo "::error::universal skill (ponytail) dropped"; exit 1; }
+
+          rh=$(echo "$out" | awk '/react-helper/{print $1; exit}')
+          if echo "$out" | grep -q 'keccak-hasher'; then
+            kh=$(echo "$out" | awk '/keccak-hasher/{print $1; exit}')
+            [ "$rh" -gt "$kh" ] || { echo "::error::noise ranked >= fit ($rh vs $kh)"; exit 1; }
+          fi
+          echo ok
+
+      - name: Engine exits non-zero on a missing skills dir
+        run: |
+          if SKILLS_ROOT=/nonexistent PROJECT_DIR=. sh select-skills.sh >/dev/null 2>&1; then
+            echo "::error::select-skills.sh exited 0 on a missing skills root"; exit 1
+          fi
+          echo ok
+
+      - name: No personal data
+        run: |
+          if grep -rniE '/(Users|home)/[a-z]|C:\\Users\\[a-z]|gh[pousr]_[A-Za-z0-9]{16}' \
+               --include='*.md' --include='*.sh' --include='*.yml' . \
+               | grep -viE '\$HOME|~/\.claude|USERPROFILE'; then
+            echo "::error::possible personal path or credential"
+            exit 1
+          fi
+          echo ok
