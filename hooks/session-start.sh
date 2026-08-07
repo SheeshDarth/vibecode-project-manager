@@ -23,7 +23,9 @@
 
   # Recompute the skill-inventory hash the same way gen-manifest-skeleton.sh does:
   # ordinal (LC_ALL=C) sort of personal skill directory names, no trailing newline.
-  names=$(find "$HOME/.claude/skills" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; 2>/dev/null | LC_ALL=C sort)
+  skroot="${VCO_PM_SKILLS_ROOT:-$HOME/.claude/skills}"
+  [ -d "$skroot" ] || exit 0
+  names=$(find "$skroot" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; 2>/dev/null | LC_ALL=C sort)
   [ -n "$names" ] || exit 0
   cur=$(printf '%s' "$names" | sha256sum 2>/dev/null | cut -c1-16)
   [ -n "$cur" ] || exit 0

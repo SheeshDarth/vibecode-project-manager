@@ -64,13 +64,17 @@ jobs:
         # A session hook that speaks when nothing changed is the expensive regression.
         run: |
           proj=$(mktemp -d); mkdir -p "$proj/.claude"
+          # The runner has no ~/.claude/skills, so give the hook a fixture skills
+          # root (real feature: VCO_PM_SKILLS_ROOT overrides the default location).
+          sk=$(mktemp -d); mkdir -p "$sk/alpha" "$sk/beta"
+          export VCO_PM_SKILLS_ROOT="$sk"
 
           out=$( cd "$proj" && sh "$GITHUB_WORKSPACE/hooks/session-start.sh" )
           [ -z "$out" ] || { echo "::error::hook spoke with no metadata.json: $out"; exit 1; }
 
           printf '%s\n' '{ "inventory_hash": "0000000000000000" }' > "$proj/.claude/metadata.json"
           ( cd "$proj" && sh "$GITHUB_WORKSPACE/hooks/session-start.sh" ) | grep -q 'Re-run /vibecode-project-manager' \
-            || { echo "::error::hook silent on real drift"; exit 1; }
+            || { echo "::error::hook silent on real drift (fixture skills root has no matching hash)"; exit 1; }
 
           off=$( cd "$proj" && VCO_PM_HOOK_OFF=1 sh "$GITHUB_WORKSPACE/hooks/session-start.sh" )
           [ -z "$off" ] || { echo "::error::VCO_PM_HOOK_OFF did not silence the hook"; exit 1; }

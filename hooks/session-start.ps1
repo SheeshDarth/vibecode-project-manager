@@ -21,7 +21,7 @@ try {
     if (-not $m.Success) { exit 0 }
     $stored = $m.Groups[1].Value
 
-    $root = "$env:USERPROFILE\.claude\skills"
+    $root = if ($env:VCO_PM_SKILLS_ROOT) { $env:VCO_PM_SKILLS_ROOT } else { "$env:USERPROFILE\.claude\skills" }
     if (-not (Test-Path $root)) { exit 0 }
     $names = @(Get-ChildItem $root -Directory -EA SilentlyContinue | Select-Object -ExpandProperty Name)
     if (-not $names) { exit 0 }
