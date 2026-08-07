@@ -79,15 +79,28 @@ project's `.claude/settings.local.json`.
 
 ```
 vibecode-project-manager/
-├── SKILL.md            # the /vibecode-project-manager command (disable-model-invocation)
-├── select-skills.sh    # the fit-ranking engine (POSIX; runs via Git Bash on Windows)
-└── .github/workflows/  # CI: frontmatter + engine coherence
+├── SKILL.md                  # the /vibecode-project-manager command (disable-model-invocation)
+├── select-skills.sh / .ps1   # the fit-ranking engine (POSIX + Windows, identical output)
+├── hooks/session-start.sh/.ps1  # optional drift detector (silent unless your library changed)
+└── .github/workflows/        # CI: frontmatter, zero-cost, ranks-fit-above-noise, hook behaviour
 ```
+
+## Optional: drift auto-detection
+
+`hooks/session-start.{sh,ps1}` nudges you to re-run when your skill library has changed
+since a project was configured. Silent by default, fails open, opt-in. Wire it once in
+`~/.claude/settings.json`:
+
+```json
+{ "hooks": { "SessionStart": [ { "hooks": [ { "type": "command",
+  "command": "sh \"$HOME/.claude/skills/vibecode-project-manager/hooks/session-start.sh\"" } ] } ] } }
+```
+
+On Windows, point it at `session-start.ps1` via `powershell -NoProfile -File`. Disable
+without editing settings: `VCO_PM_HOOK_OFF=1`.
 
 ## Roadmap
 
-- `select-skills.ps1` — native Windows port (the `.sh` runs via Git Bash today).
-- SessionStart drift hook — auto-detect when the project changed and prompt a re-run.
-- Companion global curation for the plugin-skill token tax (the part this can't touch).
+- Companion global curation for the plugin-skill token tax (the 79% this can't touch).
 
 MIT.

@@ -59,11 +59,28 @@ jobs:
           fi
           echo ok
 
+      - name: Drift hook behaves
+        # Silent by default, nudges on real drift, fails open, honours the kill switch.
+        # A session hook that speaks when nothing changed is the expensive regression.
+        run: |
+          proj=$(mktemp -d); mkdir -p "$proj/.claude"
+
+          out=$( cd "$proj" && sh "$GITHUB_WORKSPACE/hooks/session-start.sh" )
+          [ -z "$out" ] || { echo "::error::hook spoke with no metadata.json: $out"; exit 1; }
+
+          printf '%s\n' '{ "inventory_hash": "0000000000000000" }' > "$proj/.claude/metadata.json"
+          ( cd "$proj" && sh "$GITHUB_WORKSPACE/hooks/session-start.sh" ) | grep -q 'Re-run /vibecode-project-manager' \
+            || { echo "::error::hook silent on real drift"; exit 1; }
+
+          off=$( cd "$proj" && VCO_PM_HOOK_OFF=1 sh "$GITHUB_WORKSPACE/hooks/session-start.sh" )
+          [ -z "$off" ] || { echo "::error::VCO_PM_HOOK_OFF did not silence the hook"; exit 1; }
+          echo ok
+
       - name: No personal data
         run: |
           if grep -rniE '/(Users|home)/[a-z]|C:\\Users\\[a-z]|gh[pousr]_[A-Za-z0-9]{16}' \
-               --include='*.md' --include='*.sh' --include='*.yml' . \
-               | grep -viE '\$HOME|~/\.claude|USERPROFILE'; then
+               --include='*.md' --include='*.sh' --include='*.ps1' --include='*.yml' . \
+               | grep -viE '\$HOME|~/\.claude|USERPROFILE|env:USERPROFILE'; then
             echo "::error::possible personal path or credential"
             exit 1
           fi
